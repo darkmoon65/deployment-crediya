@@ -1,0 +1,87 @@
+
+services:
+  solicitudes-db:
+    image: postgres:16.8
+    container_name: solicitudes-db
+    restart: always
+    environment:
+      POSTGRES_USER: ${SOLICITUDES_DB_USER}
+      POSTGRES_PASSWORD: ${SOLICITUDES_DB_PASS}
+      POSTGRES_DB: ${SOLICITUDES_DB_NAME}
+    ports:
+      - "${SOLICITUDES_DB_PORT}:5432"
+    volumes:
+      - solicitudes_data:/var/lib/postgresql/data
+      - ../requests-service/deployment/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - backend
+
+  solicitudes-service:
+    build:
+      context: ../requests-service
+      dockerfile: deployment/Dockerfile
+    env_file:
+      - ../requests-service/.env
+    container_name: solicitudes-service
+    restart: always
+    ports:
+      - "${SOLICITUDES_PORT}:8080"
+    depends_on:
+      - solicitudes-db
+      - auth-service
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      DB_HOST: solicitudes-db
+      DB_PORT: 5432
+      DB_NAME: ${SOLICITUDES_DB_NAME}
+      DB_USER: ${SOLICITUDES_DB_USER}
+      DB_PASS: ${SOLICITUDES_DB_PASS}
+      AUTH_URL: http://auth-service:8080
+    networks:
+      - backend
+
+  auth-db:
+    image: postgres:16.8
+    container_name: auth-db
+    restart: always
+    environment:
+      POSTGRES_USER: ${AUTH_DB_USER}
+      POSTGRES_PASSWORD: ${AUTH_DB_PASS}
+      POSTGRES_DB: ${AUTH_DB_NAME}
+    ports:
+      - "${AUTH_DB_PORT}:5432"
+    volumes:
+      - auth_data:/var/lib/postgresql/data
+      - ../auth-service/deployment/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - backend
+
+  auth-service:
+    build:
+      context: ../auth-service
+      dockerfile: deployment/Dockerfile
+    env_file:
+      - ../auth-service/.env
+    container_name: auth-service
+    restart: always
+    ports:
+      - "${AUTH_PORT}:8080"
+    depends_on:
+      - auth-db
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      DB_HOST: auth-db
+      DB_PORT: 5432
+      DB_NAME: ${AUTH_DB_NAME}
+      DB_USER: ${AUTH_DB_USER}
+      DB_PASS: ${AUTH_DB_PASS}
+    networks:
+      - backend
+
+networks:
+  backend:
+    driver: bridge
+
+volumes:
+  solicitudes_data:
+  auth_data:
